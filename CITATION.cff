@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If this router helps your work, please cite it."
+title: "Cascaded BT-UCB Router"
+version: "0.1.0"
+date-released: "2026-12-13"
+authors:
+  - family-names: "Xiaoxiao"
+    given-names: "Zhouyi"
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+repository-code: "https://github.com/zhouyi-xiaoxiao/cascaded-bt-ucb-router"
+license: "MIT"
+keywords:
+  - routing
+  - contextual-bandits
+  - privacy
+  - Bradley-Terry

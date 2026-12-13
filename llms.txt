@@ -1,0 +1,10 @@
+# Cascaded BT-UCB Router
+
+- Purpose: route prompts across provider-neutral local and cloud arms.
+- Runtime: Python 3.9+ standard library only.
+- Safety: scans for secrets, PII, private paths, and confidentiality markers, then pins tainted requests to local arms or fails closed.
+- Learning: prior-anchored discounted LinUCB with optional Bradley-Terry pair calibration and verified reward updates.
+- Tools: `route`, `status`, `compact`, `bench`, `mcp-serve`, and `init-config`.
+- Protocol: JSON-RPC 2.0 over stdin/stdout with four tools.
+- Benchmark: deterministic six-dimension synthetic replay controlled by `--seed`.
+- Package: `cascaded_bt_ucb`.
