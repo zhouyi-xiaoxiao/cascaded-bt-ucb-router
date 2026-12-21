@@ -65,3 +65,7 @@ The example configuration in `examples/router_config.example.json` uses syntheti
 ## License
 
 MIT. Copyright (c) 2026 Zhouyi Xiaoxiao.
+
+## Related Repositories & Author
+
+Created by [Xiaoxiao Zhouyi](https://zhouyixiaoxiao.com/). Related work includes [tana-audit-harness](https://github.com/zhouyi-xiaoxiao/tana-audit-harness), [oss-portfolio-guardian](https://github.com/zhouyi-xiaoxiao/oss-portfolio-guardian), and [research-agent-skills](https://github.com/zhouyi-xiaoxiao/research-agent-skills).

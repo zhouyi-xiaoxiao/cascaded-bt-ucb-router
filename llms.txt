@@ -1,10 +1,29 @@
 # Cascaded BT-UCB Router
 
-- Purpose: route prompts across provider-neutral local and cloud arms.
-- Runtime: Python 3.9+ standard library only.
-- Safety: scans for secrets, PII, private paths, and confidentiality markers, then pins tainted requests to local arms or fails closed.
-- Learning: prior-anchored discounted LinUCB with optional Bradley-Terry pair calibration and verified reward updates.
-- Tools: `route`, `status`, `compact`, `bench`, `mcp-serve`, and `init-config`.
-- Protocol: JSON-RPC 2.0 over stdin/stdout with four tools.
-- Benchmark: deterministic six-dimension synthetic replay controlled by `--seed`.
-- Package: `cascaded_bt_ucb`.
+> A zero-dependency router that learns arm selection while pinning tainted requests to eligible local arms or failing closed.
+
+## Architecture
+
+`TaintScanner` identifies secret, PII-shaped, private-path, and confidentiality signals. Clean requests receive a ten-dimensional feature vector and are scored by discounted LinUCB with quota and latency terms plus Bradley-Terry. Verified feedback updates the model, repeated low rewards can open per-arm circuit breakers, and state files are atomically replaced. `ContextCompactor` preserves system prefixes and recent steps, while summary mode disables tools and thinking budget. `MCPServer` exposes four JSON-RPC 2.0 tools over stdio.
+
+## Commands
+
+- `cascaded-router route TEXT` and `--confidential` select an arm.
+- `cascaded-router bench --seed N` runs the deterministic synthetic benchmark.
+- `cascaded-router status`, `compact`, `mcp-serve`, and `init-config` provide status, compaction, JSON-RPC, and configuration flows.
+- Python package: `cascaded_bt_ucb`.
+
+## Files
+
+- `src/cascaded_bt_ucb/taint.py` scanning and local-pinning policy
+- `src/cascaded_bt_ucb/bandit.py` LinUCB and Bradley-Terry selection
+- `src/cascaded_bt_ucb/compaction.py` context compaction
+- `src/cascaded_bt_ucb/mcp_server.py` JSON-RPC stdio server
+- `src/cascaded_bt_ucb/adapters.py` mock and OpenAI-compatible adapters
+
+## Author
+
+- [Xiaoxiao Zhouyi](https://zhouyixiaoxiao.com/#person)
+- [GitHub](https://github.com/zhouyi-xiaoxiao)
+- [LinkedIn](https://www.linkedin.com/in/zhouyixiaoxiao/)
+- Related: [tana-audit-harness](https://github.com/zhouyi-xiaoxiao/tana-audit-harness), [oss-portfolio-guardian](https://github.com/zhouyi-xiaoxiao/oss-portfolio-guardian), [research-agent-skills](https://github.com/zhouyi-xiaoxiao/research-agent-skills)
