@@ -25,7 +25,7 @@ class CompactionTests(unittest.TestCase):
 
     def test_prefix_preserved(self):
         c = ContextCompactor(context_limit=100, trigger_ratio=.1, retained_steps=1)
-        messages = [{"role": "system", "content": "policy"}] + [{"role": "user", "content": "x" * 30}, {"role": "assistant", "content": "a"}, {"role": "user", "content": "y" * 30}]
+        messages = [{"role": "system", "content": "policy"}] + [{"role": "user", "content": "x" * 300}, {"role": "assistant", "content": "a"}, {"role": "user", "content": "y" * 30}]
         result = c.compact(messages, "facts and constraints from earlier turns")
         self.assertTrue(result.compacted)
         self.assertEqual(result.messages[0]["content"], "policy")
@@ -35,6 +35,28 @@ class CompactionTests(unittest.TestCase):
         c = ContextCompactor(context_limit=100, trigger_ratio=.1, retained_steps=1)
         original = [{"role": "user", "content": "x" * 300}, {"role": "user", "content": "y" * 300}]
         result = c.compact(original, "")
+        self.assertFalse(result.compacted)
+        self.assertEqual(result.messages, original)
+
+    def test_later_system_messages_are_not_duplicated(self):
+        c = ContextCompactor(context_limit=1000, trigger_ratio=.1, retained_steps=1)
+        messages = [{"role": "system", "content": "policy"}, {"role": "user", "content": "x" * 900},
+                    {"role": "system", "content": "old note"}, {"role": "user", "content": "now"},
+                    {"role": "system", "content": "new note"}]
+        result = c.compact(messages, "facts and constraints from earlier turns")
+        self.assertEqual([m["content"] for m in result.messages], [
+            "policy", "old note", "[Context summary]\nfacts and constraints from earlier turns", "now", "new note"])
+
+    def test_tail_is_capped_by_tokens_but_keeps_the_last_step(self):
+        c = ContextCompactor(context_limit=1000, trigger_ratio=.1, retained_steps=4, retained_ratio=.18)
+        messages = [{"role": "user", "content": str(i) + "x" * 400} for i in range(8)]
+        result = c.compact(messages, "facts and constraints from earlier turns")
+        self.assertEqual(result.messages[1:], messages[-1:])
+
+    def test_a_result_that_is_not_smaller_is_refused(self):
+        c = ContextCompactor(context_limit=100, trigger_ratio=.1, retained_steps=1)
+        original = [{"role": "user", "content": "x" * 60}, {"role": "user", "content": "y" * 60}]
+        result = c.compact(original, "long summary " * 40)
         self.assertFalse(result.compacted)
         self.assertEqual(result.messages, original)
 

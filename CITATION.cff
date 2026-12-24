@@ -2,9 +2,9 @@ cff-version: 1.2.0
 type: software
 message: "If you use Cascaded BT-UCB Router, please cite this software."
 title: "Cascaded BT-UCB Router"
-version: "0.1.0"
-date-released: "2026-12-13"
-abstract: "Zero-dependency Python router that combines taint-aware local pinning, prior-anchored discounted LinUCB selection, Bradley-Terry calibration, verified rewards, quota barriers, circuit breakers, and JSON-RPC tools."
+version: "0.2.0"
+date-released: "2026-12-24"
+abstract: "Python router that keeps confidential prompts on local arms and learns the choice between the others from verified feedback, using discounted LinUCB with a persistent prior and a Bradley-Terry model of paired comparisons. Runs as a library, a command line tool and a Model Context Protocol server."
 authors:
   - family-names: "Zhouyi"
     given-names: "Xiaoxiao"
@@ -17,8 +17,7 @@ keywords:
   - contextual-bandits
   - linucb
   - bradley-terry
-  - taint-analysis
+  - model-context-protocol
   - privacy-routing
   - circuit-breaker
-  - json-rpc
   - python

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import time
-import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Protocol, Optional
+from typing import Any, Dict, List, Optional, Protocol
+
+from ._version import __version__
 
 
 class ModelAdapter(Protocol):
@@ -18,7 +19,7 @@ class OpenAICompatibleAdapter:
     base_url: str
     model: str
     api_key: str = ""
-    user_agent: str = "cascaded-bt-ucb-router/0.1"
+    user_agent: str = "cascaded-bt-ucb-router/" + __version__
 
     def complete(self, prompt: str, *, arm: str, timeout: float = 30.0) -> str:
         payload = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}

@@ -7,3 +7,5 @@ dist/
 .pytest_cache/
 .coverage
 *.router-state.json
+router-state.json*
+router_config.json

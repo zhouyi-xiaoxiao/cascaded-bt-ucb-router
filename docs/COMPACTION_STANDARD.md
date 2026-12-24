@@ -8,7 +8,7 @@ Estimate ASCII text at roughly four characters per token and CJK text at roughly
 
 ## Trigger and retention
 
-A compactor triggers at a configurable fraction of the context limit. It keeps the system prefix and a recent tail of complete conversational steps. An assistant tool-call message stays with its tool results. The retained tail is capped by both step count and token ratio.
+A compactor triggers at a configurable fraction of the context limit. It keeps the system prefix and a recent tail of complete conversational steps. An assistant tool-call message stays with its tool results. The retained tail is capped by both step count and token ratio, but the last step is always kept.
 
 ## Summary request
 

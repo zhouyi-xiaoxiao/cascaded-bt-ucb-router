@@ -9,19 +9,40 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Run unit tests (checkout)
+      - name: Unit tests, no third-party packages
         run: python -m unittest discover -s tests -v
-      - name: Compile check
-        run: python -m compileall -q src tests
-      - name: Install package
-        run: python -m pip install .
-      - name: CLI smoke tests
-        run: |
-          cascaded-router --help
-          cascaded-router bench --seed 42
+      - name: Run the README commands against the installed package
+        run: python scripts/run_readme.py
+
+  mcp-client:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # pip resolves the official client to 1.x on 3.10 and to 2.x on 3.13.
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install ".[dev]"
+      - run: python -c "import importlib.metadata as m; print(m.version('mcp'))"
+      - name: Connect with the official MCP client
+        run: python -m unittest discover -s tests -p "test_mcp_client.py" -v
+
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install .
+      - name: Reproduce the committed benchmark
+        run: cascaded-router bench | diff docs/benchmark.json -

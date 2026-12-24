@@ -7,6 +7,6 @@
     {"arm_id": "cloud-longctx", "quota": 100}
   ],
   "prior_strength": 2.0,
-  "discount": 0.97,
-  "exploration": 1.25
+  "discount": 0.99,
+  "exploration": 0.2
 }

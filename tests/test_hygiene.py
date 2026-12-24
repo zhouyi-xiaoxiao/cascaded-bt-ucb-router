@@ -1,9 +1,12 @@
+import sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 import json
 import re
 import unittest
-from pathlib import Path
+from cascaded_bt_ucb import RouterConfig, __version__
 
-ROOT = Path(__file__).resolve().parents[1]
 LOCAL_PATH_RE = re.compile(r"(?:/Users/[A-Za-z0-9._-]+|C:\\Users\\[A-Za-z0-9._-]+)")
 SECRET_RE = re.compile(
     r"(?:gh" + r"p_[A-Za-z0-9]{20,}|github" + r"_pat_[A-Za-z0-9_]{20,}|"
@@ -45,11 +48,12 @@ class HygieneTests(unittest.TestCase):
     def test_example_json(self):
         value = json.loads((ROOT / "examples/router_config.example.json").read_text(encoding="utf-8"))
         self.assertEqual(len(value["arms"]), 5)
+        self.assertEqual(len(RouterConfig.from_dict(value).local_arms()), 2)
 
-    def test_citation(self):
-        text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-        self.assertIn("cff-version: 1.2.0", text)
-        self.assertIn('version: "0.1.0"', text)
+    def test_one_version_everywhere(self):
+        self.assertIn(f'version: "{__version__}"', (ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"^## (\S+)", changelog, re.M)[0], __version__)
 
     def test_pyproject_stdlib_dependencies(self):
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -57,7 +61,7 @@ class HygieneTests(unittest.TestCase):
 
     def test_expected_tree(self):
         for relative in (
-            "LICENSE", "README.md", "SECURITY.md", "CONTRIBUTING.md",
+            "LICENSE", "README.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md",
             "CITATION.cff", "llms.txt", "docs/COMPACTION_STANDARD.md",
             ".github/workflows/ci.yml",
         ):
