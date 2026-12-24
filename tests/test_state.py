@@ -56,6 +56,85 @@ class StateTests(unittest.TestCase):
                 self.router()
             self.assertEqual(Path(self.path).read_text(), text)
 
+    def test_values_that_cannot_be_right_are_reported_and_left_alone(self):
+        router = self.router()
+        decision = self.teach(router, "cloud").decision_id
+        router.save()
+        good = Path(self.path).read_text()
+        arm, record = ("arms", "cloud"), ("decisions", decision)
+        cases = [(arm, "quota_used", value) for value in (-100, "1", None, True, float("nan"))]
+        cases += [(arm, key, value) for key in ("pulls", "successes", "failures", "low_streak")
+                  for value in (-1, "1", 1.5, True, None)]
+        cases += [(arm, "latency_ewma", value) for value in (-1, "1")]
+        cases += [(arm, "last_reward", value) for value in (-.1, 1.1, "x", True)]
+        cases += [(arm, "breaker_until", -1), (arm, "prior_strength", 0), (arm, "prior_strength", -2)]
+        cases += [(record, key, value) for key in ("reported", "tainted") for value in ("false", "", 0, 1, None)]
+        cases += [(record, "created_at", value) for value in (None, 5, "yesterday")]
+        cases += [(record, "arm_id", None), ((), "decisions", None), ((), "decisions", []),
+                  ((), "bt_wins", {"cloud": {"local-fast": -1}})]
+        cases += [((), "schema_version", value) for value in (True, 3.0, "3", None, [3])]
+        for where, key, value in cases:
+            state = json.loads(good)
+            target = state
+            for step in where:
+                target = target[step]
+            self.assertIn(key, target)
+            target[key] = value
+            text = json.dumps(state)
+            Path(self.path).write_text(text)
+            with self.subTest(key=key, value=value), self.assertRaises(StateError):
+                self.router()
+            self.assertEqual(Path(self.path).read_text(), text)
+
+    def test_damaged_quota_does_not_buy_extra_calls(self):
+        with self.router().transaction() as router:
+            router.route(RouteRequest("plain", preferred_arm="cloud"))
+        running = self.router()
+        state = json.loads(Path(self.path).read_text())
+        state["arms"]["cloud"]["quota_used"] = -100
+        text = json.dumps(state)
+        Path(self.path).write_text(text)
+        with self.assertRaises(StateError), running.transaction():
+            self.fail("a damaged file was accepted")
+        self.assertEqual(Path(self.path).read_text(), text)
+        self.assertEqual(running.status()["arms"]["cloud"]["quota_remaining"], 4)
+
+    def test_damaged_0_1_0_values_are_reported(self):
+        arms = (ArmConfig("local-fast", local=True), ArmConfig("cloud-general", quota=50))
+        old = json.loads(FIXTURE.read_text())
+        decision = next(iter(old["decisions"]))
+        for where, key, value in ((("arms", "cloud-general"), "quota_remaining", -1),
+                                  (("arms", "cloud-general"), "pulls", -1),
+                                  (("decisions", decision), "verified", "false")):
+            state = json.loads(json.dumps(old))
+            state[where[0]][where[1]][key] = value
+            text = json.dumps(state)
+            Path(self.path).write_text(text)
+            with self.subTest(key=key), self.assertRaises(StateError):
+                self.router(*arms)
+            self.assertEqual(Path(self.path).read_text(), text)
+
+    def test_the_newest_decisions_survive_whatever_their_order_in_the_file(self):
+        arms = (ArmConfig("local-fast", local=True), ArmConfig("cloud-general", quota=50))
+        old = json.loads(FIXTURE.read_text())
+        by_age = sorted(old["decisions"], key=lambda key: old["decisions"][key]["created_at"])
+        self.assertNotEqual(list(old["decisions"]), by_age)  # 0.1.0 sorted them by id
+        with self.router(*arms, max_decisions=1000).transaction() as router:
+            router.load(str(FIXTURE))
+            # What 0.2.0 wrote after converting such a file: schema 3, still in id order.
+            router.state["decisions"] = dict(sorted(router.state["decisions"].items()))
+        for source in (FIXTURE.read_text(), Path(self.path).read_text()):
+            Path(self.path).write_text(source)
+            router = self.router(*arms, max_decisions=12)
+            with self.subTest(schema=json.loads(source)["schema_version"]):
+                self.assertEqual(list(router.state["decisions"]), by_age[-12:])
+                new = router.route(RouteRequest("plain")).decision_id
+                self.assertEqual(list(router.state["decisions"]), by_age[-11:] + [new])
+                self.assertFalse(old["decisions"][by_age[-1]]["verified"])
+                self.assertTrue(router.report_outcome(FeedbackEvent(by_age[-1], .5))["updated"])
+                with self.assertRaises(KeyError):
+                    router.report_outcome(FeedbackEvent(by_age[0], .5))
+
     def test_reads_0_1_0_files_and_restores_the_prior(self):
         old = json.loads(FIXTURE.read_text())
         arms = [ArmConfig("local-fast", local=True, capability_prior=(.5,) * 10),

@@ -35,7 +35,7 @@ cascaded-router feedback --config router_config.json --state router-state.json "
 cascaded-router status --config router_config.json --state router-state.json
 ```
 
-`--verified` says that a test, a tool or a person checked the reward. Without it nothing is learned. Without `--state` nothing is remembered. Use `route -` to read the prompt from standard input, which keeps it out of the shell history and the process list.
+`--verified` says that a test, a tool or a person checked the reward. Without it nothing is learned. The state is saved to the file given with `--state` or, without that option, to `state_path` in the configuration. If neither is set, nothing is remembered. Use `route -` to read the prompt from standard input, which keeps it out of the shell history and the process list.
 
 An arm's `quota` is the number of times it may be chosen. It is counted when `route` returns the arm, and stays used until you refill it:
 
@@ -145,7 +145,11 @@ This is a synthetic test of the learning rule. The rewards really are linear, an
 
 ## State file
 
-The state file contains feature vectors, rewards, counters and decision ids, never prompt text. It is replaced atomically, readable only by its owner, and guarded by a `.lock` file next to it. The last 1000 decisions can receive feedback (`max_decisions`). Files from 0.1.0 are converted when read. A damaged file, or one from a newer release, is an error and is left untouched.
+The state file contains feature vectors, rewards, counters and decision ids, never prompt text. It is replaced atomically, readable only by its owner, and guarded by a `.lock` file next to it. The newest 1000 decisions can receive feedback (`max_decisions`).
+
+The file is checked every time it is read. It is an error, and the file is left untouched, if it is not valid JSON, a field it needs is missing or has the wrong type, a count, quota or latency is negative, or it comes from a newer release.
+
+Files from 0.1.0 are converted when read and replaced at the next save. 0.1.0 does not understand the converted file: it gives every arm its full quota again and then overwrites the file, without an error. Copy the old file before the first run if you may want to go back.
 
 ## Limits
 

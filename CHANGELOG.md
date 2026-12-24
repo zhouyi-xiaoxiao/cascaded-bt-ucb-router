@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 (2026-12-24)
+
+### Fixed
+
+- A state file with a negative `quota_used` was accepted, which gave the arm more calls than its quota. Negative counts, quotas and latencies are now errors, and so are flags that are not true or false and numbers stored as text. The file is left alone.
+- State files from 0.1.0 list decisions by id, not by age, so a converted file with more than `max_decisions` of them could drop recent decisions and keep older ones. The newest are now kept, and the limit also applies when a file is read.
+- The README said nothing is remembered without `--state`. `state_path` in the configuration also saves the state; `--state` overrides it.
+
+The file format has not changed: 0.2.0 and 0.2.1 read each other's files. 0.1.0 does not understand them and overwrites them without an error, so copy a 0.1.0 file before the first run if you may want to go back.
+
 ## 0.2.0 (2026-12-24)
 
 Version 0.1.0 described learning, an MCP server and a benchmark that did not work as described. This release fixes them.
