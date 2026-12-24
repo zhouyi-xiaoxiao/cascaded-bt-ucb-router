@@ -10,6 +10,12 @@ from .types import ArmConfig
 
 @dataclass(frozen=True)
 class TaintPolicy:
+    """Scanner settings.
+
+    ``fail_closed`` only affects ``TaintScanner.choose_arm``. The router always
+    fails closed, whatever this is set to.
+    """
+
     local_arm_ids: Sequence[str]
     custom_patterns: Sequence[str] = ()
     fail_closed: bool = True
@@ -70,12 +76,15 @@ class TaintScanner:
                 findings.append(TaintFinding(kind, excerpt))
         return TaintResult(bool(findings), findings)
 
+    def local_arms(self, arms: Iterable[ArmConfig]) -> List[ArmConfig]:
+        """The enabled arms that a tainted request may use."""
+        local_ids = set(self.policy.local_arm_ids)
+        return [arm for arm in arms if arm.enabled and arm.local and arm.arm_id in local_ids]
+
     def choose_arm(self, result: TaintResult, arms: Iterable[ArmConfig]) -> Optional[ArmConfig]:
-        arm_list = [arm for arm in arms if arm.enabled]
         if not result.tainted:
             return None
-        local_ids = set(self.policy.local_arm_ids)
-        local = [arm for arm in arm_list if arm.local and arm.arm_id in local_ids]
+        local = self.local_arms(arms)
         if not local and self.policy.fail_closed:
             raise TaintError("tainted request has no eligible local arm")
         return local[0] if local else None

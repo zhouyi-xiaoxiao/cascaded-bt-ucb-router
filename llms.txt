@@ -1,25 +1,25 @@
 # Cascaded BT-UCB Router
 
-> A zero-dependency router that learns arm selection while pinning tainted requests to eligible local arms or failing closed.
+> A Python router that keeps confidential prompts on arms declared local and learns the choice between the others from verified feedback. No runtime dependencies.
 
-## Architecture
-
-`TaintScanner` identifies secret, PII-shaped, private-path, and confidentiality signals. Clean requests receive a ten-dimensional feature vector and are scored by discounted LinUCB with quota and latency terms plus Bradley-Terry. Verified feedback updates the model, repeated low rewards can open per-arm circuit breakers, and state files are atomically replaced. `ContextCompactor` preserves system prefixes and recent steps, while summary mode disables tools and thinking budget. `MCPServer` exposes four JSON-RPC 2.0 tools over stdio.
+`TaintScanner` flags secrets, personal data, private paths and confidentiality labels. Flagged requests only get local arms, or are refused. Other requests are scored by discounted LinUCB with a prior that does not decay, a Bradley-Terry term for paired comparisons, and penalties for low quota and latency. The router returns an arm; it does not send the prompt.
 
 ## Commands
 
-- `cascaded-router route TEXT` and `--confidential` select an arm.
-- `cascaded-router bench --seed N` runs the deterministic synthetic benchmark.
-- `cascaded-router status`, `compact`, `mcp-serve`, and `init-config` provide status, compaction, JSON-RPC, and configuration flows.
+- `cascaded-router route TEXT --config FILE --state FILE [--confidential]` chooses an arm.
+- `cascaded-router feedback ID --reward R --verified --state FILE` teaches the router.
+- `cascaded-router status`, `refill`, `compact`, `init-config` and `bench` do what their names say.
+- `cascaded-router mcp-serve` is an MCP server over stdio (revision 2026-07-28 and the older handshake).
 - Python package: `cascaded_bt_ucb`.
 
 ## Files
 
-- `src/cascaded_bt_ucb/taint.py` scanning and local-pinning policy
-- `src/cascaded_bt_ucb/bandit.py` LinUCB and Bradley-Terry selection
+- `src/cascaded_bt_ucb/bandit.py` routing, learning and the state schema
+- `src/cascaded_bt_ucb/bradley_terry.py` Bradley-Terry fit
+- `src/cascaded_bt_ucb/taint.py` confidentiality scan
+- `src/cascaded_bt_ucb/mcp_server.py` MCP server
+- `src/cascaded_bt_ucb/benchmark.py` synthetic regret benchmark, results in `docs/benchmark.json`
 - `src/cascaded_bt_ucb/compaction.py` context compaction
-- `src/cascaded_bt_ucb/mcp_server.py` JSON-RPC stdio server
-- `src/cascaded_bt_ucb/adapters.py` mock and OpenAI-compatible adapters
 
 ## Author
 

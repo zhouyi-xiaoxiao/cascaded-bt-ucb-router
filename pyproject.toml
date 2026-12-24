@@ -1,23 +1,39 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "cascaded-bt-ucb-router"
-version = "0.1.0"
-description = "A zero-dependency, taint-aware cascaded Bradley-Terry LinUCB router"
+dynamic = ["version"]
+description = "Model router that keeps confidential prompts on local arms and learns the rest with discounted LinUCB and Bradley-Terry comparisons"
 readme = "README.md"
 requires-python = ">=3.9"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "Zhouyi Xiaoxiao"}]
 keywords = ["routing", "linucb", "bradley-terry", "privacy", "mcp"]
-classifiers = ["Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only", "License :: OSI Approved :: MIT License"]
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
 dependencies = []
+
+[project.optional-dependencies]
+dev = ["mcp>=1.30; python_version >= '3.10'"]
+
+[project.urls]
+Source = "https://github.com/zhouyi-xiaoxiao/cascaded-bt-ucb-router"
+Changelog = "https://github.com/zhouyi-xiaoxiao/cascaded-bt-ucb-router/blob/main/CHANGELOG.md"
 
 [project.scripts]
 cascaded-router = "cascaded_bt_ucb.cli:main"
 
-[tool.setuptools]
-package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "cascaded_bt_ucb._version.__version__"}

@@ -1,0 +1,14 @@
+[
+  {"role": "system", "content": "Answer briefly."},
+  {"role": "user", "content": "List the three steps for repotting a fern, with the reason for each step."},
+  {"role": "assistant", "content": "Water it the day before so the roots bend, loosen the root ball so new roots can spread, and refill with damp mix so no air pockets remain."},
+  {"role": "user", "content": "Which month is best for a cool room, and how long should it stay out of direct sun afterwards?"},
+  {"role": "assistant", "content": "April, when growth restarts. Keep it out of direct sun for two weeks."},
+  {"role": "user", "content": "How large should the new pot be?"},
+  {"role": "assistant", "content": "About three centimetres wider than the old one."},
+  {"role": "user", "content": "And the mix?"},
+  {"role": "assistant", "content": "Two parts peat-free compost to one part perlite."},
+  {"role": "user", "content": "Does it need feeding straight away?"},
+  {"role": "assistant", "content": "No, wait six weeks."},
+  {"role": "user", "content": "Turn this into a checklist."}
+]

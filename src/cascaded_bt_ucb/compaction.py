@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence
 
 
 @dataclass(frozen=True)
@@ -87,17 +87,19 @@ class ContextCompactor:
         steps = self._steps(original)
         if len(steps) <= self.retained_steps:
             return CompactionResult(original, total, False, len(original))
-        keep = steps[-self.retained_steps:]
-        older = [m for step in steps[:-self.retained_steps] for m in step]
         if summary is None or not self._valid_summary(summary):
             return CompactionResult(original, total, False, len(original))
-        prefix = []
-        for message in original:
-            if message.get("role") == "system":
-                prefix.append(dict(message))
+        first = len(steps) - self.retained_steps
+        budget = self.retained_ratio * self.context_limit
+        while first < len(steps) - 1 and self.estimate_tokens(steps[first:]) > budget:
+            first += 1
+        prefix = [m for step in steps[:first] for m in step if m.get("role") == "system"]
         compacted = prefix + [{"role": "system", "content": "[Context summary]\n" + summary}]
-        compacted.extend(m for step in keep for m in step)
-        return CompactionResult(compacted, self.estimate_tokens(compacted), True, len(prefix), summary)
+        compacted.extend(m for step in steps[first:] for m in step)
+        size = self.estimate_tokens(compacted)
+        if size >= total:
+            return CompactionResult(original, total, False, len(original))
+        return CompactionResult(compacted, size, True, len(prefix), summary)
 
     def rollback(self, result: CompactionResult, original: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if not result.compacted or not self._valid_summary(result.summary):
