@@ -2,7 +2,7 @@ cff-version: 1.2.0
 type: software
 message: "If you use Cascaded BT-UCB Router, please cite this software."
 title: "Cascaded BT-UCB Router"
-version: "0.2.0"
+version: "0.2.1"
 date-released: "2026-12-24"
 abstract: "Python router that keeps confidential prompts on local arms and learns the choice between the others from verified feedback, using discounted LinUCB with a persistent prior and a Bradley-Terry model of paired comparisons. Runs as a library, a command line tool and a Model Context Protocol server."
 authors:

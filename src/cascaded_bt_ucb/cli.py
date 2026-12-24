@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument("--config", help="JSON configuration; a synthetic one is built in")
-    shared.add_argument("--state", help="JSON state file; created on first use")
+    shared.add_argument("--state", help="JSON state file, created on first use; overrides state_path in the configuration")
 
     route = sub.add_parser("route", parents=[shared], help="choose an arm for one prompt")
     route.add_argument("prompt", help="the prompt, or - to read it from standard input")

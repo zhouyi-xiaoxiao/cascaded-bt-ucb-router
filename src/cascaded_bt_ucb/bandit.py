@@ -43,6 +43,27 @@ def _finite(value: Any, name: str, limit: float = math.inf) -> float:
     return float(value)
 
 
+def _amount(value: Any, name: str, limit: float = math.inf) -> float:
+    number = _finite(value, name, limit)
+    if number < 0:
+        raise ValueError(f"{name} must not be negative")
+    return number
+
+
+def _count(value: Any, name: str) -> int:
+    _amount(value, name)
+    if not isinstance(value, int):
+        raise ValueError(f"{name} must be a whole number")
+    return value
+
+
+def _flag(value: Any, name: str) -> bool:
+    # bool("false") is True and bool("") is False; neither may be guessed at.
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be true or false")
+    return value
+
+
 class CascadedBTUCBRouter:
     """Chooses an arm per request and learns from verified outcomes.
 
@@ -91,7 +112,8 @@ class CascadedBTUCBRouter:
         """Replace the in-memory state; raises StateError and changes nothing if the file is unusable."""
         value = read_state(path)
         version = value.get("schema_version")
-        if version not in (1, 2, SCHEMA_VERSION):
+        # True == 1, and schema 1 has no quota or decisions: a mistyped version would drop both.
+        if type(version) is not int or version not in (1, 2, SCHEMA_VERSION):
             raise StateError(f"state file {path} has schema version {version!r}; this release reads 1 to {SCHEMA_VERSION}")
         try:
             state = self._restore(value, version)
@@ -107,20 +129,27 @@ class CascadedBTUCBRouter:
         # with the wrong configuration does not erase what they learned.
         for arm_id, raw in value["arms"].items():
             state["arms"][arm_id] = self._restore_arm(raw, version, configured.get(arm_id))
-        for decision_id, raw in (value.get("decisions") or {}).items():
-            if version == 1:
-                break
-            state["decisions"][decision_id] = {
-                "arm_id": str(raw["arm_id"]), "x": self._vector(raw["x"], "x"), "created_at": raw.get("created_at"),
-                # 0.1.0 did not store the taint flag: treat the unknown as confidential.
-                "tainted": bool(raw.get("tainted", True)),
-                "reported": bool(raw["verified"] if version == 2 else raw["reported"]),
-            }
+        decisions = [] if version == 1 else [
+            (decision_id, self._restore_decision(raw, version)) for decision_id, raw in value["decisions"].items()]
+        # 0.1.0 wrote decisions in id order, and 0.2.0 kept that order when it
+        # converted a file. The oldest are dropped first, so sort by age.
+        decisions.sort(key=lambda pair: datetime.fromisoformat(pair[1]["created_at"]))
+        state["decisions"] = dict(decisions[-self.config.max_decisions:])
         state["updated_at"] = value.get("updated_at")
         if version == SCHEMA_VERSION:
-            state["bt_wins"] = {str(a): {str(b): _finite(n, "bt_wins") for b, n in row.items()}
+            state["bt_wins"] = {str(a): {str(b): _amount(n, "bt_wins") for b, n in row.items()}
                                 for a, row in value["bt_wins"].items()}
         return state
+
+    def _restore_decision(self, raw: Dict[str, Any], version: int) -> Dict[str, Any]:
+        if not isinstance(raw["arm_id"], str):
+            raise ValueError("arm_id must be a string")
+        return {
+            "arm_id": raw["arm_id"], "x": self._vector(raw["x"], "x"), "created_at": raw["created_at"],
+            # 0.1.0 did not store the taint flag: treat the unknown as confidential.
+            "tainted": True if version == 2 else _flag(raw["tainted"], "tainted"),
+            "reported": _flag(raw["verified"], "verified") if version == 2 else _flag(raw["reported"], "reported"),
+        }
 
     def _vector(self, raw: Any, name: str) -> List[float]:
         if not isinstance(raw, list) or len(raw) != self.config.context_dim:
@@ -128,17 +157,20 @@ class CascadedBTUCBRouter:
         return [_finite(value, name) for value in raw]
 
     def _restore_arm(self, raw: Dict[str, Any], version: int, arm: Optional[ArmConfig]) -> Dict[str, Any]:
+        last_reward = raw.get("last_reward") if version == 1 else raw["last_reward"]
+        if last_reward is not None:
+            last_reward = _amount(last_reward, "last_reward", 1.0)
         if version == 1:
             item = self._new_arm(self._prior(arm) if arm else [0.0] * self.config.context_dim)
-            item.update(pulls=int(raw.get("pulls", 0)), last_reward=raw.get("last_reward"))
+            item.update(pulls=_count(raw.get("pulls", 0), "pulls"), last_reward=last_reward)
             return item
         old_theta0 = self._vector(raw["theta0"], "theta0")
         theta0 = self._prior(arm) if arm else old_theta0
         item = self._new_arm(theta0)
         for key in ("pulls", "successes", "failures"):
-            item[key] = int(raw[key])
-        item["last_reward"] = raw["last_reward"]
-        item["breaker_until"] = _finite(raw["breaker_until"], "breaker_until")
+            item[key] = _count(raw[key], key)
+        item["last_reward"] = last_reward
+        item["breaker_until"] = _amount(raw["breaker_until"], "breaker_until")
         if len(raw["A"]) != self.config.context_dim:
             raise ValueError(f"A does not have {self.config.context_dim} rows")
         a, b = [self._vector(row, "A") for row in raw["A"]], self._vector(raw["b"], "b")
@@ -148,15 +180,20 @@ class CascadedBTUCBRouter:
             # does not say which discount; 0.97 was the default. If it was
             # higher, the restored prior is somewhat too strong, never too weak.
             held = strength * min(self.config.discount, 0.97) ** item["pulls"]
-            if arm and arm.quota is not None and raw.get("quota_remaining") is not None:
-                item["quota_used"] = max(0.0, arm.quota - _finite(raw["quota_remaining"], "quota_remaining"))
+            remaining = raw["quota_remaining"]
+            if remaining is not None:
+                remaining = _amount(remaining, "quota_remaining")
+                if arm and arm.quota is not None:
+                    item["quota_used"] = max(0.0, arm.quota - remaining)
         else:
-            held = _finite(raw["prior_strength"], "prior_strength")
-            item["low_streak"] = int(raw["low_streak"])
-            item["quota_used"] = _finite(raw["quota_used"], "quota_used")
+            held = _amount(raw["prior_strength"], "prior_strength")
+            if not held:
+                raise ValueError("prior_strength must be positive")
+            item["low_streak"] = _count(raw["low_streak"], "low_streak")
+            item["quota_used"] = _amount(raw["quota_used"], "quota_used")
             item["bt_skill"] = _finite(raw["bt_skill"], "bt_skill")
             if raw["latency_ewma"] is not None:
-                item["latency_ewma"] = _finite(raw["latency_ewma"], "latency_ewma")
+                item["latency_ewma"] = _amount(raw["latency_ewma"], "latency_ewma")
         # Swap the prior held by the file for the configured one, keeping the evidence.
         for i in range(self.config.context_dim):
             a[i][i] += strength - held

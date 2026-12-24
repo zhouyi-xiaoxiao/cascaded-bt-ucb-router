@@ -64,6 +64,16 @@ class CLITests(unittest.TestCase):
         self.run_cli("refill", "--config", "c.json")
         self.run_cli("route", "--config", "c.json", "hello")
 
+    def test_state_path_in_the_configuration_is_used_unless_state_is_given(self):
+        self.run_cli("route", "hello")
+        self.assertEqual(list(self.folder.iterdir()), [])
+        (self.folder / "c.json").write_text(json.dumps({"arms": [{"arm_id": "a"}], "state_path": "from-config.json"}))
+        self.run_cli("route", "--config", "c.json", "hello")
+        before = (self.folder / "from-config.json").read_text()
+        self.run_cli("route", "--config", "c.json", "--state", "given.json", "hello")
+        self.assertTrue((self.folder / "given.json").exists())
+        self.assertEqual((self.folder / "from-config.json").read_text(), before)
+
     def test_prompt_from_standard_input(self):
         self.assertTrue(self.json_cli("route", "-", stdin="password: x")["tainted"])
 
